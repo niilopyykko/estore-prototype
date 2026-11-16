@@ -1,11 +1,15 @@
+import hashlib
+import hmac
 import os
 
 import httpx
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Form, Request
+from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 API_URL = os.environ["API_URL"]
 REGION = os.environ["REGION"]
+SECRET_KEY = os.environ["SECRET_KEY"]
 
 app = FastAPI(title="E-Store Frontend")
 templates = Jinja2Templates(directory="templates")
@@ -15,9 +19,27 @@ CATEGORIES = ["Electronics", "Home & Garden", "Clothing & Shoes", "Books", "Spor
               "Toys & Games", "Beauty & Health", "Food & Drink", "Other"]
 
 
+def sign(text):
+    """in: text. out: text plus an HMAC signature, so the cookie can not be edited"""
+    return text + "." + hmac.new(SECRET_KEY.encode(), text.encode(), hashlib.sha256).hexdigest()
+
+
+def current_user(request: Request):
+    """in: request. out: {id, name, role} from the login cookie, None if not logged in or the cookie was changed"""
+    text, _, sig = request.cookies.get("user", "").rpartition(".")
+    if text and hmac.compare_digest(sign(text), text + "." + sig):
+        id, name, role = text.split("|")
+        return {"id": id, "name": name, "role": role}
+
+
+def render(request: Request, page: str, status_code=200, **context):
+    """in: request, template file, template variables. out: HTML response that also knows the logged in user"""
+    return templates.TemplateResponse(request, page, {"user": current_user(request), **context}, status_code=status_code)
+
+
 def not_implemented(request: Request, what: str):
     """in: request, name of the feature. out: error page with status 501"""
-    return templates.TemplateResponse(request, "error.html", {"what": what}, status_code=501)
+    return render(request, "error.html", status_code=501, what=what)
 
 
 @app.get("/health")
@@ -29,10 +51,10 @@ def health():
 def product_list(request: Request):
     """in: request. out: HTML table of products from the API"""
     products = httpx.get(f"{API_URL}/products", timeout=10).json()
-    return templates.TemplateResponse(request, "products.html", {"products": products, "categories": CATEGORIES})
+    return render(request, "products.html", products=products, categories=CATEGORIES)
 
 
-# TODO: everything below only shows "not implemented", build the real pages
+# TODO: search and password reset only show "not implemented"
 
 @app.get("/search")
 def search(request: Request):
@@ -43,25 +65,43 @@ def search(request: Request):
 @app.get("/login")
 def login_page(request: Request):
     """in: request. out: login form"""
-    return templates.TemplateResponse(request, "login.html", {})
+    return render(request, "login.html")
 
 
 @app.post("/login")
-def login_submit(request: Request):
-    """in: form email, password. out: redirect to the product list after login"""
-    return not_implemented(request, "Login")
+def login_submit(request: Request, email: str = Form(...), password: str = Form(...)):
+    """in: form email, password. out: cookie and redirect to the product list, or the form again with an error"""
+    r = httpx.post(f"{API_URL}/login", json={"email": email, "password": password}, timeout=10)
+    if r.status_code != 200:
+        return render(request, "login.html", error="Wrong email or password")
+    u = r.json()
+    response = RedirectResponse("/", status_code=303)
+    response.set_cookie("user", sign(f"{u['id']}|{u['name']}|{u['role']}"), httponly=True)
+    return response
+
+
+@app.get("/logout")
+def logout():
+    """in: none. out: removes the cookie, redirect to the product list"""
+    response = RedirectResponse("/", status_code=303)
+    response.delete_cookie("user")
+    return response
 
 
 @app.get("/register")
 def register_page(request: Request):
     """in: request. out: registration form"""
-    return templates.TemplateResponse(request, "register.html", {})
+    return render(request, "register.html")
 
 
 @app.post("/register")
-def register_submit(request: Request):
-    """in: form role (buyer or seller), email, password, name. out: redirect to login"""
-    return not_implemented(request, "Registration")
+def register_submit(request: Request, role: str = Form(...), name: str = Form(...),
+                    email: str = Form(...), password: str = Form(...)):
+    """in: form role (customer or vendor), name, email, password. out: redirect to login, or the form again with an error"""
+    r = httpx.post(f"{API_URL}/users", json={"role": role, "name": name, "email": email, "password": password}, timeout=10)
+    if r.status_code != 201:
+        return render(request, "register.html", error="Email already registered")
+    return RedirectResponse("/login", status_code=303)
 
 
 @app.get("/wip")

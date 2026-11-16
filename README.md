@@ -14,8 +14,9 @@ The infrastructure is done. Add the features on top.
 
 ## Status
 
-- Working: product list in both regions, `GET/POST /products` in the API, replication, edge routing.
-- Frontend: navigation, login, register and search pages exist, but their actions show "501 Not implemented".
+- Working: product list in both regions, `GET/POST /products` in the API, register and login, replication, edge routing.
+- Login: a signed cookie holds the user. An account only exists in the region where it was registered (no identity directory yet), so log in in the same region.
+- Frontend: search and password reset pages exist, but show "501 Not implemented".
 - API: all other endpoints are stubs (docstring only, return 501).
 - `POST /products` has no login or role check yet. Only vendors should be allowed to add products.
 

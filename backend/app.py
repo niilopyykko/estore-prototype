@@ -1,7 +1,11 @@
+import hashlib
+import hmac
 import os
+from typing import Literal
 
 import httpx
 import psycopg
+from psycopg.errors import UniqueViolation
 from psycopg.rows import dict_row
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import RedirectResponse
@@ -28,6 +32,24 @@ def write(sql, params=()):
     with psycopg.connect(WRITE_DSN, row_factory=dict_row) as conn:
         cur = conn.execute(sql, params)
         return cur.fetchall() if cur.description else []
+
+
+class UserIn(BaseModel):
+    email: str
+    password: str
+    name: str
+    role: Literal["customer", "vendor"] = "customer"
+
+
+class LoginIn(BaseModel):
+    email: str
+    password: str
+
+
+def hash_password(password, salt=None):
+    """in: password, optional salt bytes. out: "salt$hash" as hex text"""
+    salt = salt or os.urandom(16)
+    return salt.hex() + "$" + hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1).hex()
 
 
 class ProductIn(BaseModel):
@@ -83,14 +105,31 @@ def create_product(p: ProductIn):
 
 # ---- customer
 
-@app.post("/users", status_code=501)
-def register_user():
-    """in: JSON {email, password, name, role}. out: created user without password hash. Stored in the user's home region"""
+@app.post("/users", status_code=201)
+def register_user(u: UserIn):
+    """in: JSON {email, password, name, role (customer or vendor)}.
+    out: the new user {id, email, name, role}. 409 if the email exists. Stored in this region (home_region)"""
+    try:
+        return write(
+            "INSERT INTO users (email, password_hash, name, role, home_region) VALUES (%s, %s, %s, %s, %s) "
+            "RETURNING id, email, name, role",
+            (u.email, hash_password(u.password), u.name, u.role, REGION),
+        )[0]
+    except UniqueViolation:
+        raise HTTPException(409, "Email already registered")
 
 
-@app.post("/login", status_code=501)
-def login():
-    """in: JSON {email, password}. out: session token or user, 401 if wrong"""
+@app.post("/login")
+def login(c: LoginIn):
+    """in: JSON {email, password}. out: user {id, email, name, role}, 401 if wrong.
+    Reads from the primary, a replica may not have a just registered user yet"""
+    rows = write("SELECT id, email, name, role, password_hash FROM users WHERE email = %s", (c.email,))
+    if rows:
+        salt = bytes.fromhex(rows[0]["password_hash"].split("$")[0])
+        if hmac.compare_digest(hash_password(c.password, salt), rows[0]["password_hash"]):
+            del rows[0]["password_hash"]
+            return rows[0]
+    raise HTTPException(401, "Wrong email or password")
 
 
 @app.get("/users/{user_id}", status_code=501)

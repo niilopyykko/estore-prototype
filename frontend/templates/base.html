@@ -2,6 +2,8 @@
 <style>body{background:linear-gradient(135deg,#e84a5f,#dcd6f7) fixed;font-family:sans-serif}h2 a{color:#fff;text-decoration:none}th{background:#fff8}</style>
 <title>E-Store {{ region|upper }}</title>
 <h2><a href="/">E-Store {{ region|upper }}</a></h2>
-<a href="/">Products</a> | <a href="/login">Log in</a> | <a href="/register">Register</a>
+<a href="/">Products</a> |
+{% if user %}{{ user.name }} ({{ user.role }}) | <a href="/logout">Log out</a>
+{% else %}<a href="/login">Log in</a> | <a href="/register">Register</a>{% endif %}
 <hr>
 {% block content %}{% endblock %}

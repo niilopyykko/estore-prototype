@@ -48,7 +48,7 @@ services:
     depends_on: { eu-db1: { condition: service_healthy }, eu-db2: { condition: service_healthy } }
   eu-frontend:
     <<: *fe
-    environment: { REGION: eu, API_URL: "http://eu-api:8000" }
+    environment: { REGION: eu, API_URL: "http://eu-api:8000", SECRET_KEY: "${SECRET_KEY:-dev-secret}" }
     depends_on: [eu-api]
 
   # ---- US: gets a read-only copy of the catalogue from EU (asynchronous)
@@ -79,7 +79,7 @@ services:
     depends_on: { us-db1: { condition: service_healthy }, us-db2: { condition: service_healthy } }
   us-frontend:
     <<: *fe
-    environment: { REGION: us, API_URL: "http://us-api:8000" }
+    environment: { REGION: us, API_URL: "http://us-api:8000", SECRET_KEY: "${SECRET_KEY:-dev-secret}" }
     depends_on: [us-api]
 
   # ---- Edge (stand-in for Cloudflare): routes by domain
