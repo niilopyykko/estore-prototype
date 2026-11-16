@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<h3>Products</h3>
+<form action="/search">
+  <select name="category">
+    <option value="">All categories</option>
+    {% for c in categories %}<option>{{ c }}</option>{% endfor %}
+  </select>
+  <select name="sort">
+    <option>Newest</option>
+    <option>Price: low to high</option>
+    <option>Price: high to low</option>
+    <option>Name</option>
+  </select>
+  <input name="q">
+  <button>Search</button>
+</form>
+<br>
+<table border="1">
+  <tr><th>Name</th><th>Category</th><th>Price</th><th>Stock</th></tr>
+  {% for p in products %}
+  <tr>
+    <td>{{ p.name }}</td>
+    <td>{{ p.category }}</td>
+    <td>{{ p.price_cents / 100 }} EUR</td>
+    <td>{{ p.stock }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

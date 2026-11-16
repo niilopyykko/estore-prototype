@@ -1,0 +1,96 @@
+# Two regions (eu, us). Each region: 1 primary + 1 replica DB, 1 API, 1 frontend.
+# nginx is the edge and routes by domain: eu.localhost:8080, us.localhost:8080
+x-db-env: &db-env
+  POSTGRES_USER: app
+  POSTGRES_PASSWORD: ${DB_PASSWORD:-app}
+  POSTGRES_DB: estore
+  REPL_PASSWORD: ${REPL_PASSWORD:-repl}
+
+x-db: &db
+  image: postgres:16
+  entrypoint: ["bash", "/node-entrypoint.sh"]
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app -d estore"]
+    interval: 3s
+    retries: 20
+
+x-api: &api
+  build: ./backend
+
+x-fe: &fe
+  build: ./frontend
+
+services:
+  # ---- EU: owns the product catalogue (published to the other regions)
+  eu-db1:
+    <<: *db
+    environment: { <<: *db-env, NODE_NAME: eu-db1, PRIMARY_HOSTS: "eu-db1 eu-db2", BOOTSTRAP_PRIMARY: "1" }
+    volumes:
+      - eu-db1-data:/var/lib/postgresql/data
+      - ./db/node-entrypoint.sh:/node-entrypoint.sh:ro
+      - ./db/01-primary-init.sh:/docker-entrypoint-initdb.d/01-primary-init.sh:ro
+      - ./db/02-schema.sql:/docker-entrypoint-initdb.d/02-schema.sql:ro
+      - ./db/03-seed.sql:/docker-entrypoint-initdb.d/03-seed.sql:ro
+      - ./db/04-catalog-publication.sql:/docker-entrypoint-initdb.d/04-catalog-publication.sql:ro
+  eu-db2:
+    <<: *db
+    environment: { <<: *db-env, NODE_NAME: eu-db2, PRIMARY_HOSTS: "eu-db1 eu-db2" }
+    volumes:
+      - eu-db2-data:/var/lib/postgresql/data
+      - ./db/node-entrypoint.sh:/node-entrypoint.sh:ro
+  eu-api:
+    <<: *api
+    environment:
+      REGION: eu
+      WRITE_DSN: postgresql://app:${DB_PASSWORD:-app}@eu-db1,eu-db2/estore?target_session_attrs=read-write
+      READ_DSN: postgresql://app:${DB_PASSWORD:-app}@eu-db2/estore
+    ports: ["8001:8000"]   # API docs: http://localhost:8001/docs
+    depends_on: { eu-db1: { condition: service_healthy }, eu-db2: { condition: service_healthy } }
+  eu-frontend:
+    <<: *fe
+    environment: { REGION: eu, API_URL: "http://eu-api:8000" }
+    depends_on: [eu-api]
+
+  # ---- US: gets a read-only copy of the catalogue from EU (asynchronous)
+  us-db1:
+    <<: *db
+    environment: { <<: *db-env, NODE_NAME: us-db1, PRIMARY_HOSTS: "us-db1 us-db2", BOOTSTRAP_PRIMARY: "1" }
+    volumes:
+      - us-db1-data:/var/lib/postgresql/data
+      - ./db/node-entrypoint.sh:/node-entrypoint.sh:ro
+      - ./db/01-primary-init.sh:/docker-entrypoint-initdb.d/01-primary-init.sh:ro
+      - ./db/02-schema.sql:/docker-entrypoint-initdb.d/02-schema.sql:ro
+      - ./db/04-catalog-subscription.sh:/docker-entrypoint-initdb.d/04-catalog-subscription.sh:ro
+    depends_on: { eu-db1: { condition: service_healthy } }
+  us-db2:
+    <<: *db
+    environment: { <<: *db-env, NODE_NAME: us-db2, PRIMARY_HOSTS: "us-db1 us-db2" }
+    volumes:
+      - us-db2-data:/var/lib/postgresql/data
+      - ./db/node-entrypoint.sh:/node-entrypoint.sh:ro
+  us-api:
+    <<: *api
+    environment:
+      REGION: us
+      WRITE_DSN: postgresql://app:${DB_PASSWORD:-app}@us-db1,us-db2/estore?target_session_attrs=read-write
+      READ_DSN: postgresql://app:${DB_PASSWORD:-app}@us-db2/estore
+      CATALOG_WRITE_URL: http://eu-api:8000   # catalogue changes are sent to EU
+    ports: ["8002:8000"]   # API docs: http://localhost:8002/docs
+    depends_on: { us-db1: { condition: service_healthy }, us-db2: { condition: service_healthy } }
+  us-frontend:
+    <<: *fe
+    environment: { REGION: us, API_URL: "http://us-api:8000" }
+    depends_on: [us-api]
+
+  # ---- Edge (stand-in for Cloudflare): routes by domain
+  edge:
+    image: nginx:1.27
+    volumes: ["./edge/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["8080:80"]
+    depends_on: [eu-frontend, us-frontend]
+
+volumes:
+  eu-db1-data:
+  eu-db2-data:
+  us-db1-data:
+  us-db2-data:

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h3>Register</h3>
+<form method="post">
+  <select name="role">
+    <option value="customer">Buyer</option>
+    <option value="vendor">Seller</option>
+  </select><br>
+  Name <input name="name"><br>
+  Email <input name="email" type="email"><br>
+  Password <input name="password" type="password"><br>
+  <button>Create account</button>
+</form>
+{% endblock %}

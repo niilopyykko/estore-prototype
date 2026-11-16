@@ -1,0 +1,239 @@
+import os
+
+import httpx
+import psycopg
+from psycopg.rows import dict_row
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import RedirectResponse
+from pydantic import BaseModel
+
+app = FastAPI(title="E-Store API")
+
+READ_DSN = os.environ["READ_DSN"]    # replica
+WRITE_DSN = os.environ["WRITE_DSN"]  # whichever node is the primary
+REGION = os.environ["REGION"]
+CATALOG_WRITE_URL = os.environ.get("CATALOG_WRITE_URL")  # set outside the catalogue region
+
+COLS = "id, name, description, category, price_cents, stock"
+
+
+def read(sql, params=()):
+    """in: SQL with %s placeholders, params tuple. out: list of row dicts (from a replica)"""
+    with psycopg.connect(READ_DSN, row_factory=dict_row) as conn:
+        return conn.execute(sql, params).fetchall()
+
+
+def write(sql, params=()):
+    """in: SQL with %s placeholders, params tuple. out: RETURNING rows as dicts, [] if none (on the primary)"""
+    with psycopg.connect(WRITE_DSN, row_factory=dict_row) as conn:
+        cur = conn.execute(sql, params)
+        return cur.fetchall() if cur.description else []
+
+
+class ProductIn(BaseModel):
+    name: str
+    description: str = ""
+    category: str = "Other"
+    price_cents: int
+    stock: int = 0
+
+
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse("/docs")
+
+
+@app.get("/health")
+def health():
+    """in: none. out: {"status": "ok", "region": "eu"}"""
+    return {"status": "ok", "region": REGION}
+
+
+@app.get("/products")
+def list_products():
+    """in: none. out: list of products"""
+    return read(f"SELECT {COLS} FROM products ORDER BY id")
+
+
+@app.get("/products/{product_id}")
+def get_product(product_id: int):
+    """in: product_id. out: one product, 404 if missing"""
+    rows = read(f"SELECT {COLS} FROM products WHERE id = %s", (product_id,))
+    if not rows:
+        raise HTTPException(404, "Product not found")
+    return rows[0]
+
+
+@app.post("/products", status_code=201)
+def create_product(p: ProductIn):
+    """in: JSON {name, description, category, price_cents, stock}. out: the new product.
+    The catalogue is written in EU only, other regions forward the request and get the copy back by replication"""
+    if CATALOG_WRITE_URL:
+        r = httpx.post(f"{CATALOG_WRITE_URL}/products", json=p.model_dump(), timeout=10)
+        r.raise_for_status()
+        return r.json()
+    return write(
+        f"INSERT INTO products (name, description, category, price_cents, stock) "
+        f"VALUES (%s, %s, %s, %s, %s) RETURNING {COLS}",
+        (p.name, p.description, p.category, p.price_cents, p.stock),
+    )[0]
+
+
+# TODO: stubs below, implement. Grouped by role as in the Part 1 requirements
+
+# ---- customer
+
+@app.post("/users", status_code=501)
+def register_user():
+    """in: JSON {email, password, name, role}. out: created user without password hash. Stored in the user's home region"""
+
+
+@app.post("/login", status_code=501)
+def login():
+    """in: JSON {email, password}. out: session token or user, 401 if wrong"""
+
+
+@app.get("/users/{user_id}", status_code=501)
+def get_user(user_id: str):
+    """in: user_id. out: user {id, email, name, role}"""
+
+
+@app.get("/cart/{user_id}", status_code=501)
+def get_cart(user_id: str):
+    """in: user_id. out: list of {product_id, name, price_cents, quantity}"""
+
+
+@app.post("/cart/{user_id}/items", status_code=501)
+def add_to_cart(user_id: str):
+    """in: user_id, JSON {product_id, quantity}. out: updated cart"""
+
+
+@app.post("/orders", status_code=501)
+def create_order():
+    """in: JSON {user_id, idempotency_key}. out: new order.
+    Check stock and price again, lower stock and empty the cart in one transaction. Same key twice must not create two orders"""
+
+
+@app.get("/orders", status_code=501)
+def list_orders():
+    """in: query user_id. out: list of orders"""
+
+
+@app.put("/users/{user_id}", status_code=501)
+def update_profile(user_id: str):
+    """in: user_id, JSON {name, email, address, payment_method}. out: updated user"""
+
+
+@app.post("/users/{user_id}/password", status_code=501)
+def change_password(user_id: str):
+    """in: user_id, JSON {email_code, new_password}. out: 204. Code is sent by email first"""
+
+
+@app.get("/search/products", status_code=501)
+def search_products():
+    """in: query q, category, sort (price, reviews, popularity). out: list of products"""
+
+
+@app.delete("/cart/{user_id}/items/{product_id}", status_code=501)
+def remove_from_cart(user_id: str, product_id: int):
+    """in: user_id, product_id. out: updated cart"""
+
+
+@app.post("/cart/{user_id}/sale-code", status_code=501)
+def apply_sale_code(user_id: str):
+    """in: user_id, JSON {code}. out: cart with the discount applied"""
+
+
+@app.get("/orders/{order_id}", status_code=501)
+def get_order(order_id: str):
+    """in: order_id. out: order with its lines and status"""
+
+
+@app.post("/orders/{order_id}/pay", status_code=501)
+def pay_order(order_id: str):
+    """in: order_id, JSON {payment_method, idempotency_key}. out: order with payment status.
+    Payment goes through an external partner in the real design"""
+
+
+@app.post("/orders/{order_id}/cancel", status_code=501)
+def cancel_order(order_id: str):
+    """in: order_id. out: cancelled order, stock is returned"""
+
+
+@app.post("/orders/{order_id}/refund", status_code=501)
+def refund_order(order_id: str):
+    """in: order_id. out: order with refund status"""
+
+
+@app.get("/products/{product_id}/reviews", status_code=501)
+def list_reviews(product_id: int):
+    """in: product_id. out: list of reviews {id, user_id, rating, comment}"""
+
+
+@app.post("/products/{product_id}/reviews", status_code=501)
+def add_review(product_id: int):
+    """in: product_id, JSON {user_id, rating, comment}. out: the new review"""
+
+
+# ---- vendor (only the seller of a product may change it)
+
+@app.put("/products/{product_id}", status_code=501)
+def update_product(product_id: int):
+    """in: product_id, JSON {name, description, category, price_cents}. out: updated product"""
+
+
+@app.delete("/products/{product_id}", status_code=501)
+def delete_product(product_id: int):
+    """in: product_id. out: 204"""
+
+
+@app.patch("/products/{product_id}/stock", status_code=501)
+def update_stock(product_id: int):
+    """in: product_id, JSON {stock}. out: updated product"""
+
+
+@app.get("/vendors/{user_id}/low-stock", status_code=501)
+def low_stock(user_id: str):
+    """in: vendor user_id, query threshold. out: list of the vendor's products below the threshold"""
+
+
+@app.put("/products/{product_id}/auto-pricing", status_code=501)
+def set_auto_pricing(product_id: int):
+    """in: product_id, JSON {enabled, min_price_cents, max_price_cents}. out: updated settings"""
+
+
+# ---- admin
+
+@app.get("/admin/users", status_code=501)
+def admin_list_users():
+    """in: query role, status. out: list of users and vendors"""
+
+
+@app.post("/admin/users/{user_id}/suspend", status_code=501)
+def suspend_user(user_id: str):
+    """in: user_id. out: user with status suspended"""
+
+
+@app.post("/admin/users/{user_id}/reactivate", status_code=501)
+def reactivate_user(user_id: str):
+    """in: user_id. out: user with status active"""
+
+
+@app.delete("/admin/users/{user_id}", status_code=501)
+def delete_user(user_id: str):
+    """in: user_id. out: 204"""
+
+
+@app.delete("/admin/reviews/{review_id}", status_code=501)
+def delete_review(review_id: int):
+    """in: review_id. out: 204"""
+
+
+@app.get("/admin/analytics", status_code=501)
+def platform_analytics():
+    """in: none. out: totals such as users, orders and revenue per region"""
+
+
+@app.get("/admin/analytics/products", status_code=501)
+def product_analytics():
+    """in: query sort, limit. out: products with sales and view counts"""
