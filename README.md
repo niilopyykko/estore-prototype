@@ -20,7 +20,36 @@ The infrastructure is done. Add the features on top.
 - API: all other endpoints are stubs (docstring only, return 501).
 - `POST /products` has no login or role check yet. Only vendors should be allowed to add products.
 
+## Requirements
+
+- Docker with the Compose plugin:
+  - Windows and macOS: [Docker Desktop](https://docs.docker.com/desktop/), started before you run anything.
+  - Linux: [Docker Engine](https://docs.docker.com/engine/install/) and the [Compose plugin](https://docs.docker.com/compose/install/linux/).
+- Git, to get the code.
+- Free ports 8080, 8001 and 8002.
+- An internet connection for the first build (images and Python packages are downloaded).
+
+You do not need Python, PostgreSQL or nginx on your own machine, they run in the containers.
+
+Check that Docker works before you start. Both commands must run without errors:
+
+    docker compose version
+    docker ps
+
+### Windows with WSL
+
+Run the commands in the WSL terminal (for example Ubuntu) and keep the project in the WSL file system (under `~`), not under `/mnt/c`. Get Docker in one of these ways:
+
+- Docker Desktop: turn on your distribution in Settings > Resources > [WSL integration](https://docs.docker.com/desktop/features/wsl/).
+- Without Docker Desktop: install [Docker Engine](https://docs.docker.com/engine/install/ubuntu/) and the Compose plugin inside WSL.
+
+Open the shop addresses below in your normal Windows browser.
+
+If `docker ps` says `permission denied` (Linux or WSL), run `sudo usermod -aG docker $USER`, then close the terminal and open a new one. In WSL, run `wsl --shutdown` in PowerShell first.
+
 ## Run
+
+Run this in the project folder (the one with `docker-compose.yml`). `--build` is written without a space.
 
     docker compose up --build
 
