@@ -1,14 +1,47 @@
 {% extends "base.html" %}
 {% block content %}
 <h3>Product</h3>
+{% if product.image_url %}<img src="{{ product.image_url }}" alt="{{ product.name }}" style="max-width:300px;max-height:300px">{% endif %}
 <p>Name: {{ product.name }}</p>
 <p>Description: {{ product.description }}</p>
 <p>Category: {{ product.category }}</p>
 <p>Price: {{ product.price_cents / 100 }} EUR</p>
 <p>Stock: {{ product.stock }}</p>
 {% if error %}<p><b>{{ error }}</b></p>{% endif %}
-<form>
+<form method="post" action="/cart/items">
+  <input type="hidden" name="product_id" value="{{ product.id }}">
   <input type="number" name="quantity" min="1" max="{{ product.stock }}" value="1">
 <button>Add to cart</button>
 </form>
+
+<h3>Reviews</h3>
+{% if reviews %}
+<p>Average {{ "%.1f"|format(reviews|sum(attribute="rating") / reviews|length) }} / 5 ({{ reviews|length }} reviews)</p>
+{% else %}
+<p>No reviews yet.</p>
+{% endif %}
+{% if user %}
+{% if review_error %}<p><b>{{ review_error }}</b></p>{% endif %}
+<form method="post" action="/products/{{ product.id }}/reviews">
+  Rating
+  <select name="rating">
+    {% for n in [5, 4, 3, 2, 1] %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
+  </select><br>
+  Comment <input name="comment" maxlength="2000"><br>
+  <button>Add review</button>
+</form>
+{% else %}
+<p><a href="/login">Log in</a> to write a review.</p>
+{% endif %}
+<table border="1">
+  <tr><th>Rating</th><th>Reviewer</th><th>Comment</th><th>Date</th></tr>
+  {% for r in reviews %}
+  <tr>
+    <td>{{ "★" * r.rating }}{{ "☆" * (5 - r.rating) }}</td>
+    <td>{{ r.user_name }}</td>
+    <td>{{ r.comment }}</td>
+    <td>{{ r.created_at[:10] }}</td>
+  </tr>
+  {% endfor %}
+</table>
 {% endblock %}

@@ -20,14 +20,23 @@
   <button><a href="/products/add">Add product</a></button>
 {% endif %}
 <table border="1">
-  <tr><th>Name</th><th>Category</th><th>Price</th><th>Stock</th></tr>
+  <tr><th></th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th></th></tr>
   {% for p in products %}
   <tr>
+    <td>{% if p.image_url %}<img src="{{ p.image_url }}" alt="" width="48" height="48" style="object-fit:cover" loading="lazy">{% endif %}</td>
     <td><a href="/products/{{ p.id }}">{{ p.name }}</a></td>
     <td>{{ p.category }}</td>
     <td>{{ p.price_cents / 100 }} EUR</td>
     <td>{{ p.stock }}</td>
+    <td>{% if p.stock > 0 %}<form method="post" action="/cart/items"><input type="hidden" name="product_id" value="{{ p.id }}"><button>Add to cart</button></form>{% else %}Sold out{% endif %}</td>
   </tr>
   {% endfor %}
 </table>
+<p>
+  {% if current > 1 %}<a href="/?page={{ current - 1 }}">&laquo; Previous</a>{% endif %}
+  {% for n in range(1, pages + 1) %}
+    {% if n == current %}<b>{{ n }}</b>{% else %}<a href="/?page={{ n }}">{{ n }}</a>{% endif %}
+  {% endfor %}
+  {% if current < pages %}<a href="/?page={{ current + 1 }}">Next &raquo;</a>{% endif %}
+</p>
 {% endblock %}

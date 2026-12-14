@@ -14,9 +14,13 @@ The infrastructure is done. Add the features on top.
 
 ## Status
 
-- Working: product list in both regions, `GET/POST /products` in the API, register and login, replication, edge routing.
+- Working: product list with pages (50 per page, `GET /products?limit=&offset=`, total in the `X-Total-Count` header) in both regions, `GET/POST /products` in the API, register and login, replication, edge routing.
+- Reviews: `GET/POST /products/{id}/reviews` and the product page. Reviews are catalogue data like products: written in EU (other regions forward them) and replicated to the other regions, with the reviewer name copied because users are not replicated. One review per user and product.
 - Login: a signed cookie holds the user. An account only exists in the region where it was registered (no identity directory yet), so log in in the same region.
-- Frontend: search and password reset pages exist, but show "501 Not implemented".
+- Test data (EU only, from `db/03-seed.sql`), password `test1234` for all users: `customer@test.com`, `vendor@test.com` (owns the 5 example products), placeholder vendors `vendor1@test.com` … `vendor10@test.com` (50 generated products each), placeholder customers `customer1@test.com` … `customer50@test.com` with 300 past orders (2025-2026) and about 1000 reviews.
+- Users: profile page (`GET/PUT /users/{id}`: name, email, address, payment method) and password change and reset with a 6 digit code (`POST /users/password-code`, `/users/{id}/password`, `/users/password-reset`). Prototype: no email is sent, the code is shown on the page. A code is valid 15 minutes, for 5 tries and once.
+- Frontend: the search page and the "Add to cart" buttons (product list and product page) exist, but show "501 Not implemented" until the API has them.
+- Product images: one CC0 or public domain photo per product type in `frontend/static/products/`, sources in `CREDITS.md` there.
 - API: all other endpoints are stubs (docstring only, return 501).
 - `POST /products` has no login or role check yet. Only vendors should be allowed to add products.
 

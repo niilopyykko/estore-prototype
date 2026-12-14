@@ -3,7 +3,7 @@
 <title>E-Store {{ region|upper }}</title>
 <h2><a href="/">E-Store {{ region|upper }}</a></h2>
 <a href="/">Products</a> |
-{% if user %}{{ user.name }} ({{ user.role }}) | <a href="/logout">Log out</a> | <a href="/cart/{{ user.id }}">Cart</a> 
+{% if user %}<a href="/profile">{{ user.name }}</a> ({{ user.role }}) | <a href="/logout">Log out</a> | <a href="/cart/{{ user.id }}">Cart</a> 
 {% else %}<a href="/login">Log in</a> | <a href="/register">Register</a>{% endif %}
 <hr>
 {% block content %}{% endblock %}
