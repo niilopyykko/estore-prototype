@@ -2,7 +2,9 @@
 {% block content %}
 <h3>Add Product</h3>
 {% if error %}<p><b>{{ error }}</b></p>{% endif %}
+{% if user.id != NULL and user.role == "vendor" %}
 <form method="post">
+  <input type="hidden" name="seller_id" value="{{ user.id }}">
   Product Name <input name="name"><br>
   Category
   <select name="category">
@@ -15,4 +17,7 @@
   Quantity <input name="stock" type="number"><br>
   <button>Add product</button>
 </form>
+{% else %}
+<p>You must be logged in as a vendor to add products.</p>
+{% endif %}
 {% endblock %}

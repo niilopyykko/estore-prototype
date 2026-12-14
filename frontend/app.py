@@ -116,10 +116,10 @@ def add_product_page(request: Request):
     return render(request, "products/add.html", categories=CATEGORIES)
 
 @app.post("/products/add")
-def add_product_submit(request: Request, name: str = Form(...), description: str = Form(...), category: str = Form(...),
+def add_product_submit(request: Request, seller_id: str = Form(...), name: str = Form(...), description: str = Form(...), category: str = Form(...),
                        price_cents: int = Form(...), stock: int = Form(...)):
-    """in: form name, description, category, price_cents, stock. out: redirect to product list"""
-    r = httpx.post(f"{API_URL}/products", json={"name": name, "description": description, "category": category,
+    """in: form seller_id, name, description, category, price_cents, stock. out: redirect to product list"""
+    r = httpx.post(f"{API_URL}/products", json={"seller_id": seller_id, "name": name, "description": description, "category": category,
                                                 "price_cents": price_cents, "stock": stock}, timeout=10)
     if r.status_code != 201:
         return render(request, "products/add.html", error="Failed to add product", categories=CATEGORIES)
