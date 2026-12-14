@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<h3>Add Product</h3>
+{% if error %}<p><b>{{ error }}</b></p>{% endif %}
+<form method="post">
+  Product Name <input name="name"><br>
+  Category
+  <select name="category">
+    <option value=""></option>
+    {% for c in categories %}<option>{{ c }}</option>{% endfor %}
+  </select>
+  <br>
+  Description <input name="description"><br>
+  Price (cents) <input name="price_cents" type="number"><br>
+  Quantity <input name="stock" type="number"><br>
+  <button>Add product</button>
+</form>
+{% endblock %}

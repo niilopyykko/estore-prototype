@@ -108,3 +108,19 @@ def register_submit(request: Request, role: str = Form(...), name: str = Form(..
 def forgot_password(request: Request):
     """in: request. out: password reset page"""
     return not_implemented(request, "Password reset")
+
+
+@app.get("/products/add")
+def add_product_page(request: Request):
+    """in: request. out: add product form"""
+    return render(request, "products/add.html", categories=CATEGORIES)
+
+@app.post("/products/add")
+def add_product_submit(request: Request, name: str = Form(...), description: str = Form(...), category: str = Form(...),
+                       price_cents: int = Form(...), stock: int = Form(...)):
+    """in: form name, description, category, price_cents, stock. out: redirect to product list"""
+    r = httpx.post(f"{API_URL}/products", json={"name": name, "description": description, "category": category,
+                                                "price_cents": price_cents, "stock": stock}, timeout=10)
+    if r.status_code != 201:
+        return render(request, "products/add.html", error="Failed to add product", categories=CATEGORIES)
+    return RedirectResponse("/", status_code=303)
