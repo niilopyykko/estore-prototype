@@ -124,3 +124,15 @@ def add_product_submit(request: Request, seller_id: str = Form(...), name: str =
     if r.status_code != 201:
         return render(request, "products/add.html", error="Failed to add product", categories=CATEGORIES)
     return RedirectResponse("/", status_code=303)
+
+@app.get("/products/{product_id}")
+def get_product(request: Request, product_id: int):
+    """in: request, product_id. out: product page"""
+    product = httpx.get(f"{API_URL}/products/{product_id}", timeout=10).json()
+    return render(request, "product.html", product=product)
+
+@app.get("/cart/{user_id}")
+def get_cart(request: Request, user_id: str):
+    """in: request, user_id. out: cart page"""
+    cart_items = httpx.get(f"{API_URL}/cart/{user_id}", timeout=10).json()
+    return render(request, "cart.html", cart_items=cart_items)

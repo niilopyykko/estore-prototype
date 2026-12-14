@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h3>Product</h3>
+<p>Name: {{ product.name }}</p>
+<p>Description: {{ product.description }}</p>
+<p>Category: {{ product.category }}</p>
+<p>Price: {{ product.price_cents / 100 }} EUR</p>
+<p>Stock: {{ product.stock }}</p>
+{% if error %}<p><b>{{ error }}</b></p>{% endif %}
+<form>
+  <input type="number" name="quantity" min="1" max="{{ product.stock }}" value="1">
+<button>Add to cart</button>
+</form>
+{% endblock %}

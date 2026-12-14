@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<h3>Shopping Cart</h3>
+<table border="1">
+  <tr><th>ID</th><th>Name</th><th>Price</th><th>Quantity</th></tr>
+  {% for c in cart_items %}
+  <tr>
+    <td>{{ c.product_id }}</td>
+    <td>{{ p.name }}</td>
+    <td>{{ p.price_cents / 100 }} EUR</td>
+    <td>{{ c.quantity }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

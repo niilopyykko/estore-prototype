@@ -137,9 +137,15 @@ def get_user(user_id: str):
     """in: user_id. out: user {id, email, name, role}"""
 
 
-@app.get("/cart/{user_id}", status_code=501)
+@app.get("/cart/{user_id}")
 def get_cart(user_id: str):
     """in: user_id. out: list of {product_id, name, price_cents, quantity}"""
+    rows = read(
+        "SELECT c.product_id, p.name, p.price_cents, c.quantity "
+        "FROM cart_items c JOIN products p ON c.product_id = p.id WHERE c.user_id = %s",
+        (user_id,),
+    )
+    return rows
 
 
 @app.post("/cart/{user_id}/items", status_code=501)

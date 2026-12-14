@@ -23,7 +23,7 @@
   <tr><th>Name</th><th>Category</th><th>Price</th><th>Stock</th></tr>
   {% for p in products %}
   <tr>
-    <td>{{ p.name }}</td>
+    <td><a href="/products/{{ p.id }}">{{ p.name }}</a></td>
     <td>{{ p.category }}</td>
     <td>{{ p.price_cents / 100 }} EUR</td>
     <td>{{ p.stock }}</td>
