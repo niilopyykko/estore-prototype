@@ -53,6 +53,7 @@ def hash_password(password, salt=None):
 
 
 class ProductIn(BaseModel):
+    seller_id: str
     name: str
     description: str = ""
     category: str = "Other"
@@ -95,9 +96,9 @@ def create_product(p: ProductIn):
         r.raise_for_status()
         return r.json()
     return write(
-        f"INSERT INTO products (name, description, category, price_cents, stock) "
-        f"VALUES (%s, %s, %s, %s, %s) RETURNING {COLS}",
-        (p.name, p.description, p.category, p.price_cents, p.stock),
+        f"INSERT INTO products (seller_id, name, description, category, price_cents, stock) "
+        f"VALUES (%s, %s, %s, %s, %s, %s) RETURNING {COLS}",
+        (p.seller_id, p.name, p.description, p.category, p.price_cents, p.stock),
     )[0]
 
 
