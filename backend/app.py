@@ -294,9 +294,39 @@ def change_password(user_id: str, r: PasswordChangeIn):
     use_code(find_user(user_id)["id"], r.email_code, r.new_password)
 
 
-@app.get("/search/products", status_code=501)
-def search_products():
-    """in: query q, category, sort (price, reviews, popularity). out: list of products"""
+@app.get("/search/products")
+def search_products(q: str = Query("", max_length=200), category: str | None = None,
+    sort: Literal["name", "price_asc", "price_desc", "reviews"] = "name"):
+
+    #"""in: query q, category, sort (price, reviews, popularity). out: list of products"""
+    base_sql_query = """SELECT p.id, p.name, p.description, p.category,
+    p.price_cents, p.stock, p.image_url, 
+    COALESCE(AVG(r.rating), 0) AS average_rating
+    FROM products p 
+    LEFT JOIN reviews r 
+    ON r.product_id = p.id WHERE 1 = 1"""
+    params = []
+
+    #search either by name OR description
+    if q:
+        base_sql_query += """ AND (p.name ILIKE %s OR p.description ILIKE %s)"""
+        search_param =f"%{q}%"
+        params.extend([search_param, search_param])
+    #filter by category
+    if category:
+        base_sql_query += " AND p.category = %s"
+        params.append(category)
+    #grouping products
+    base_sql_query += " GROUP BY p.id"
+    #sort by name, price                    add sort by popularity later
+    sort_options = {
+        "name": "name ASC",
+        "price_asc": "price_cents ASC",
+        "price_desc": "price_cents DESC",
+        "reviews": "average_rating DESC"
+    }
+    base_sql_query += f" ORDER BY {sort_options[sort]}, id ASC"
+    return read(base_sql_query, tuple(params))
 
 
 @app.delete("/cart/{user_id}/items/{product_id}", status_code=501)
