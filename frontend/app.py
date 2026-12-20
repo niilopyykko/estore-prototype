@@ -263,3 +263,10 @@ def get_cart(request: Request, user_id: str):
     """in: request, user_id. out: cart page"""
     cart_items = httpx.get(f"{API_URL}/cart/{user_id}", timeout=10).json()
     return render(request, "cart.html", cart_items=cart_items)
+
+
+@app.get("/inventory/{user_id}")
+def get_inventory(request: Request, user_id: str):
+    """in: request, user_id. out: inventory page"""
+    products = httpx.get(f"{API_URL}/inventory/{user_id}", timeout=10).json()
+    return render(request, "inventory.html", products=products)
