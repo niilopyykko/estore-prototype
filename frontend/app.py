@@ -252,7 +252,7 @@ def add_to_cart(request: Request, product_id: int = Form(...), quantity: int = F
     user = current_user(request)
     if not user:
         return RedirectResponse("/login", status_code=303)
-    r = httpx.post(f"{API_URL}/cart/{user['id']}/items", json={"product_id": product_id, "quantity": quantity}, timeout=10)
+    r = httpx.post(f"{API_URL}/cart/{user['id']}/items", json={"user_id": user['id'], "product_id": product_id, "quantity": quantity}, timeout=10)
     if r.status_code == 501:
         return not_implemented(request, "Add to cart")
     return RedirectResponse(f"/cart/{user['id']}", status_code=303)

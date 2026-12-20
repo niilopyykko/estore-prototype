@@ -72,6 +72,10 @@ def hash_password(password, salt=None):
     salt = salt or os.urandom(16)
     return salt.hex() + "$" + hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1).hex()
 
+class CartItemIn(BaseModel):
+    user_id: str
+    product_id: int
+    quantity: int = Field(ge=1, le=100)
 
 class ReviewIn(BaseModel):
     user_id: str
@@ -212,9 +216,22 @@ def get_cart(user_id: str):
     return rows
 
 
-@app.post("/cart/{user_id}/items", status_code=501)
-def add_to_cart(user_id: str):
+@app.post("/cart/{user_id}/items", status_code=201)
+def add_to_cart(user_id: str, c: CartItemIn):
     """in: user_id, JSON {product_id, quantity}. out: updated cart"""
+    if CATALOG_WRITE_URL:
+        resp = httpx.post(f"{CATALOG_WRITE_URL}/cart/{user_id}/items", json={}, timeout=10)
+        if resp.status_code != 201:
+            raise HTTPException(resp.status_code, resp.json().get("detail"))
+        return resp.json()
+    try:
+        return write(
+            f"INSERT INTO cart_items (user_id, product_id, quantity) VALUES (%s, %s, %s) "
+            f"RETURNING product_id, quantity",
+            (user_id, c.product_id, c.quantity)
+        )[0]
+    except ForeignKeyViolation:
+        raise HTTPException(404, "Product not found")
 
 
 @app.post("/orders", status_code=501)
