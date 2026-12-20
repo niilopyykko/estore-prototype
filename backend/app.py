@@ -374,7 +374,7 @@ def add_review(product_id: int, r: ReviewIn):
 
 # ---- vendor (only the seller of a product may change it)
 
-@app.get("/inventory/{user_id}", status_code=501)
+@app.get("/inventory/{user_id}")
 def vendor_products(user_id: str):
     """in: vendor user_id. out: list of the vendor's products"""
     return read(f"SELECT {COLS} FROM products WHERE seller_id = %s ORDER BY id", (user_id,))
