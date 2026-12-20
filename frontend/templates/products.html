@@ -7,10 +7,11 @@
     {% for c in categories %}<option>{{ c }}</option>{% endfor %}
   </select>
   <select name="sort">
-    <option>Newest</option>
-    <option>Price: low to high</option>
-    <option>Price: high to low</option>
-    <option>Name</option>
+    <!--option value="newest">Newest</option-->
+    <option value="price_asc">Price: low to high</option>
+    <option value="price_desc">Price: high to low</option>
+    <option value="name">Name Alphabetically</option>
+    <option value="reviews">Best reviewed</option> 
   </select>
   <input name="q">
   <button>Search</button>

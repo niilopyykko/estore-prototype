@@ -71,10 +71,19 @@ def product_list(request: Request, page: int = 1):
 # TODO: search only shows "not implemented"
 
 @app.get("/search")
-def search(request: Request):
-    """in: query q, category, sort. out: filtered product list"""
-    return not_implemented(request, "Search and filters")
+def search(request: Request, q: str = "", category: str = "", sort: str = "name"):
+    #"""in: query q, category, sort. out: filtered product list"""
 
+    #parameter for backend
+    params = {"q": q, "category": category, "sort": sort} #add available
+    #request product from backend server
+    r = httpx.get(f"{API_URL}/search/products", params=params, timeout=10)
+    #if ERROR
+    if r.status_code != 200: 
+        return render(request, "error.html", status_code = r.status_code, what="Error in product search")
+    return render(request, "products.html", products = r.json(), categories = CATEGORIES, current = 1, pages = 1, q = q,
+                selected_category = category, sort = sort
+    )
 
 @app.get("/login")
 def login_page(request: Request):
@@ -263,3 +272,10 @@ def get_cart(request: Request, user_id: str):
     """in: request, user_id. out: cart page"""
     cart_items = httpx.get(f"{API_URL}/cart/{user_id}", timeout=10).json()
     return render(request, "cart.html", cart_items=cart_items)
+
+
+@app.get("/inventory/{user_id}")
+def get_inventory(request: Request, user_id: str):
+    """in: request, user_id. out: inventory page"""
+    products = httpx.get(f"{API_URL}/inventory/{user_id}", timeout=10).json()
+    return render(request, "inventory.html", products=products)

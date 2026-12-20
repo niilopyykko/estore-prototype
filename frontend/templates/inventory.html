@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+  <h1>Inventory</h1>
+  <table border="1">
+    <tr><th></th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th></th></tr>
+    {% for p in products %}
+    <tr>
+      <td>{% if p.image_url %}<img src="{{ p.image_url }}" alt="" width="48" height="48" style="object-fit:cover" loading="lazy">{% endif %}</td>
+      <td><a href="/products/{{ p.id }}">{{ p.name }}</a></td>
+      <td>{{ p.category }}</td>
+      <td>{{ p.price_cents / 100 }} EUR</td>
+      {% if p.stock > 5 %}
+        <td style="color: green;">{{ p.stock }}</td>
+        {% elif 5 >= p.stock > 1 %}
+        <td style="color: orange;">{{ p.stock }}</td>
+      {% else %}
+        <td style="color: red;">{{ p.stock }}</td>
+      {% endif %}
+      <td>Edit</td>
+    {% endfor %}
+  </table>
+{% endblock %}
