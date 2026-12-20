@@ -3,13 +3,14 @@
 <h3>Shopping Cart</h3>
 {% if cart_items %}
 <table border="1">
-  <tr><th>ID</th><th>Name</th><th>Price</th><th>Quantity</th></tr>
+  <tr><th>ID</th><th>Name</th><th>Price</th><th>Quantity</th><th>Total</th></tr>
   {% for c in cart_items %}
   <tr>
     <td>{{ c.product_id }}</td>
     <td>{{ c.name }}</td>
     <td>{{ c.price_cents / 100 }} EUR</td>
     <td>{{ c.quantity }}</td>
+    <td>{{ (c.price_cents * c.quantity) / 100 }} EUR</td>
   </tr>
   {% endfor %}
 </table>
